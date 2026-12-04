@@ -1,0 +1,16 @@
+/bin/
+/data/
+*.db
+*.db-shm
+*.db-wal
+*.backup
+/web/node_modules/
+/internal/web/dist/*
+!/internal/web/dist/index.html
+/web/test-results/
+/web/playwright-report/
+/coverage/
+/aiam
+.env
+.DS_Store
+.stepcode/
