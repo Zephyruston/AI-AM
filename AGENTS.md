@@ -27,6 +27,21 @@ The product is for managers and business owners, not developers. Default all use
 
 Keep code identifiers, API fields, event names, commands, and file formats in English. Preserve proper nouns and product or plan names such as ChatGPT, Claude, Codex, Figma, Plus, Pro, Team, and Business. Use English only when it is a recognized product name or genuinely clearer to the target user; avoid developer jargon and implementation details in product copy.
 
+## UI Design System
+
+The interface uses a Stripe-inspired light admin style. Keep it calm, data-first, and financially trustworthy.
+
+- Canvas `#F6F8FA`, white surfaces, 1px `#E6EAF0` borders, 12px radius, and a very subtle shadow.
+- Primary accent `#635BFF`; ink `#0A2540`; secondary text `#697586`; success `#0E9F6E`; danger `#DF1B41`.
+- Use a white grouped sidebar (总览 / 运营 / 财务 / 系统), never a dark sidebar.
+- Page headers use a 26px bold title, a 13px muted subtitle, and actions aligned top-right.
+- Build KPI rows from `MetricCard` and section content from Ant Design `Card`; avoid card-inside-card framing.
+- Use `StatusTag` for states: a dot plus Chinese label pill. Never expose raw enum values or multi-color tags.
+- Tables: 11.5px muted headers, 12.5px cells, right-aligned tabular money, no wrapped dates. Put filters and a one-line summary above the table.
+- Prefer text buttons for row-level actions, and one primary button per page for the main action.
+- Respect `web/src/theme.ts` and `web/src/styles.css`; do not introduce ad-hoc inline colors or another UI library.
+- Use the approved stacked-cards brand mark from `web/src/assets/logo.svg` (favicon at `web/public/favicon.svg`); do not replace it with a letter tile.
+
 ## Change Compatibility & Breaking Changes
 
 For each new requirement, assess whether the change is backward-compatible or breaking, including effects on database schema, stored data, API contracts, CLI behavior, imports/exports, and UI semantics. If the requirement can reasonably be implemented either way, or the compatibility impact is unclear, pause and ask the user before coding. Explain the options and their impact; do not silently choose a compatibility shim, destructive migration, or schema reset. If the user explicitly chooses a breaking change, follow that decision and call out its consequences.

@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="AI 账号管理">
+  <defs>
+    <linearGradient id="aiamLogoGradient" x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7A73FF"/>
+      <stop offset="1" stop-color="#4F45E0"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="16" fill="url(#aiamLogoGradient)"/>
+  <rect x="0.75" y="0.75" width="62.5" height="62.5" rx="15.25" fill="none" stroke="#FFFFFF" stroke-opacity=".16" stroke-width="1.5"/>
+  <g transform="rotate(-9 26 32)">
+    <rect x="14" y="18" width="26" height="29" rx="7" fill="none" stroke="#7EE2B8" stroke-width="2.4" opacity=".9"/>
+  </g>
+  <rect x="25" y="17" width="25" height="31" rx="7" fill="#FFFFFF"/>
+  <circle cx="43.5" cy="22.5" r="3.4" fill="#7EE2B8"/>
+</svg>

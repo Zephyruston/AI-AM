@@ -1,12 +1,14 @@
 import { useState } from 'react'
-import { Alert, Button, DatePicker, Descriptions, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tabs, Tag, Typography, message } from 'antd'
+import { Alert, Button, DatePicker, Descriptions, Dropdown, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Table, Tabs, Typography, message, type MenuProps } from 'antd'
+import { ArrowLeftOutlined, MoreOutlined } from '@ant-design/icons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 import dayjs from 'dayjs'
 import { api, errorMessage } from '../api'
 import { useAuth } from '../auth'
 import PageHeader from '../components/PageHeader'
 import StatusTag from '../components/StatusTag'
+import ToolBadge from '../components/ToolBadge'
 import type { AccountDetail, AuditEvent, Device, Employee, Payment } from '../types'
 import { eventTypeLabel, formatDate, formatDateTime, formatMoney } from '../utils'
 
@@ -18,6 +20,7 @@ export default function AccountDetailPage() {
   const queryClient = useQueryClient()
   const [modal, setModal] = useState<ModalKind>(null)
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null)
+  const [modalApi, modalContextHolder] = Modal.useModal()
   const [form] = Form.useForm()
   const admin = principal?.role === 'admin'
   const detail = useQuery<AccountDetail>({
@@ -103,48 +106,88 @@ export default function AccountDetailPage() {
     }
   }
 
+  const moreItems: MenuProps['items'] = [
+    { key: 'assignment', label: '分配使用人' },
+    { key: 'login', label: '登记电脑登录' },
+    { key: 'budget', label: '修正预算分摊' },
+    { key: 'duplicate', label: '标记非重复' },
+    { type: 'divider' },
+    { key: 'confirm', label: '确认最近有人使用' },
+    { key: 'archive', label: '归档账号', danger: true },
+  ]
+  const handleMore: MenuProps['onClick'] = ({ key }) => {
+    if (key === 'confirm') {
+      modalApi.confirm({
+        title: '确认最近仍有人使用？',
+        content: '确认后，闲置计时会从今天重新开始。',
+        okText: '确认使用',
+        onOk: () => command.mutate({ url: `/accounts/${id}/confirm-use`, payload: { expectedVersion: version } }),
+      })
+      return
+    }
+    if (key === 'archive') {
+      modalApi.confirm({
+        title: '归档后不再续费提醒，确定继续？',
+        content: '归档不会删除账号历史、付款和使用记录。',
+        okText: '归档账号',
+        okButtonProps: { danger: true },
+        onOk: () => command.mutate({ url: `/accounts/${id}/archive`, payload: { expectedVersion: version } }),
+      })
+      return
+    }
+    openModal(key as ModalKind)
+  }
+
   return (
     <>
+      {modalContextHolder}
+      <Link className="back-link" to="/accounts"><ArrowLeftOutlined /> 返回账号台账</Link>
       <PageHeader
         title={`${data.account.tool} · ${data.account.planName || '账号'}`}
         subtitle={admin ? '账号资料、使用关系、电脑登录、付款和审计均可在此维护。' : '仅展示你有权查看的账号信息。'}
         extra={admin ? (
-          <Space wrap>
+          <>
             <Button onClick={() => openModal('edit')}>编辑资料</Button>
-            <Button onClick={() => openModal('assignment')}>分配使用人</Button>
-            <Button onClick={() => openModal('login')}>登记电脑登录</Button>
-            <Button onClick={() => openModal('payment')}>记录付款</Button>
-            <Button onClick={() => openModal('budget')}>修正预算分摊</Button>
-            <Button onClick={() => openModal('duplicate')}>标记非重复</Button>
-            <Popconfirm title="确认最近仍有人使用？" onConfirm={() => command.mutate({ url: `/accounts/${id}/confirm-use`, payload: { expectedVersion: version } })}>
-              <Button>确认使用</Button>
-            </Popconfirm>
-            <Popconfirm title="归档后不再续费提醒，确定继续？" onConfirm={() => command.mutate({ url: `/accounts/${id}/archive`, payload: { expectedVersion: version } })}>
-              <Button danger>归档</Button>
-            </Popconfirm>
-          </Space>
+            <Button type="primary" onClick={() => openModal('payment')}>记录付款</Button>
+            <Dropdown menu={{ items: moreItems, onClick: handleMore }} placement="bottomRight">
+              <Button icon={<MoreOutlined />}>更多</Button>
+            </Dropdown>
+          </>
         ) : null}
       />
       {!admin ? <Alert type="info" showIcon message="共享账号仅显示共用人数，不展示其他员工身份、费用和凭据信息。" style={{ marginBottom: 16 }} /> : null}
-      <Descriptions bordered column={{ xs: 1, md: 2, xl: 3 }}>
-        <Descriptions.Item label="账号标识">{data.account.accountIdentifier}</Descriptions.Item>
-        <Descriptions.Item label="工具">{data.account.tool}</Descriptions.Item>
-        <Descriptions.Item label="套餐">{data.account.planName || '-'}</Descriptions.Item>
-        <Descriptions.Item label="状态"><StatusTag status={data.account.status} kind="account" /></Descriptions.Item>
-        <Descriptions.Item label="账期">{data.account.billingCycle === 'quarterly' ? '季付' : data.account.billingCycle === 'yearly' ? '年付' : '月付'}</Descriptions.Item>
-        <Descriptions.Item label="续费日">{formatDate(data.account.renewalDate)}</Descriptions.Item>
-        {admin ? <Descriptions.Item label="月预算">{formatMoney(data.account.budgetMonthlyFen)}</Descriptions.Item> : null}
-        {admin ? <Descriptions.Item label="归属人">{employeeName(data.account.ownerEmployeeId)}</Descriptions.Item> : null}
-        {admin ? <Descriptions.Item label="付款人">{employeeName(data.account.payerEmployeeId)}</Descriptions.Item> : null}
-        {admin ? <Descriptions.Item label="密码管理器条目">{data.account.credentialRef || '-'}</Descriptions.Item> : null}
-        {!admin ? <Descriptions.Item label="共用人数">{data.coUserCount || 1} 人</Descriptions.Item> : null}
-        <Descriptions.Item label="最近确认使用">{formatDateTime(data.account.lastUsageConfirmedAt)}</Descriptions.Item>
-        <Descriptions.Item label="备注" span={3}>{data.account.notes || '-'}</Descriptions.Item>
-      </Descriptions>
+      <div className="page-body">
+        <div className="detail-panel">
+          <div className="detail-hero">
+            <div className="detail-hero-main">
+              <ToolBadge tool={data.account.tool} size="lg" />
+              <div>
+                <h2>{data.account.accountIdentifier}</h2>
+                <p>{data.account.tool} · {data.account.planName || '未填写套餐'}</p>
+              </div>
+              <StatusTag status={data.account.status} kind="account" />
+            </div>
+            <div className="detail-hero-meta">
+              {admin ? <div className="detail-meta-item"><span>月预算</span><b>{formatMoney(data.account.budgetMonthlyFen)}</b></div> : null}
+              <div className="detail-meta-item"><span>续费日</span><b>{formatDate(data.account.renewalDate)}</b></div>
+              <div className="detail-meta-item"><span>最近确认使用</span><b>{formatDateTime(data.account.lastUsageConfirmedAt)}</b></div>
+            </div>
+          </div>
+          <Descriptions className="detail-descriptions" column={{ xs: 1, md: 2 }} colon={false} size="small">
+            <Descriptions.Item label="工具">{data.account.tool}</Descriptions.Item>
+            <Descriptions.Item label="套餐">{data.account.planName || '-'}</Descriptions.Item>
+            <Descriptions.Item label="账期">{data.account.billingCycle === 'quarterly' ? '季付' : data.account.billingCycle === 'yearly' ? '年付' : '月付'}</Descriptions.Item>
+            {admin ? <Descriptions.Item label="归属人">{employeeName(data.account.ownerEmployeeId)}</Descriptions.Item> : null}
+            {admin ? <Descriptions.Item label="付款人">{employeeName(data.account.payerEmployeeId)}</Descriptions.Item> : null}
+            {admin ? <Descriptions.Item label="密码管理器条目">{data.account.credentialRef || '-'}</Descriptions.Item> : null}
+            {!admin ? <Descriptions.Item label="共用人数">{data.coUserCount || 1} 人</Descriptions.Item> : null}
+            <Descriptions.Item label="备注" span={2}>{data.account.notes || '-'}</Descriptions.Item>
+          </Descriptions>
+        </div>
 
-      <Tabs
-        style={{ marginTop: 20 }}
-        items={[
+        <div className="detail-panel" style={{ paddingBottom: 10 }}>
+          <Tabs
+            items={[
           {
             key: 'assignments',
             label: `使用人 (${data.assignments?.length || 0})`,
@@ -153,12 +196,13 @@ export default function AccountDetailPage() {
                 rowKey="id"
                 dataSource={data.assignments || []}
                 pagination={false}
+                scroll={{ x: 620 }}
                 columns={[
                   { title: '员工', dataIndex: 'employeeName' },
                   { title: '生效日', dataIndex: 'validFrom' },
                   { title: '结束日', dataIndex: 'validTo', render: (value?: string) => value || '当前有效' },
                   { title: '备注', dataIndex: 'note' },
-                  { title: '操作', render: (_, item) => item.validTo ? '-' : <Popconfirm title="撤销该使用权限？" onConfirm={() => command.mutate({ url: `/accounts/${id}/assignments/${item.id}/revoke`, payload: { expectedVersion: version } })}><Button danger size="small">撤销</Button></Popconfirm> },
+                  { title: '操作', render: (_, item) => item.validTo ? '-' : <Popconfirm title="撤销该使用权限？" onConfirm={() => command.mutate({ url: `/accounts/${id}/assignments/${item.id}/revoke`, payload: { expectedVersion: version } })}><Button danger size="small" type="text">撤销</Button></Popconfirm> },
                 ]}
               />
             ) : <Alert type="info" showIcon message="普通员工不展示其他使用人身份。" />,
@@ -171,13 +215,14 @@ export default function AccountDetailPage() {
                 rowKey="id"
                 dataSource={data.deviceLogins || []}
                 pagination={false}
+                scroll={{ x: 680 }}
                 columns={[
                   { title: '电脑', dataIndex: 'assetTag', render: (value: string, item) => `${value} · ${item.hostname || '-'}` },
                   { title: '使用人', dataIndex: 'employeeName' },
                   { title: '登录日', dataIndex: 'loggedInAt' },
                   { title: '退出日', dataIndex: 'loggedOutAt', render: (value?: string) => value || '当前登录' },
                   { title: '最近确认', dataIndex: 'lastSeenAt', render: formatDateTime },
-                  ...(admin ? [{ title: '操作', render: (_: unknown, item: (typeof data.deviceLogins)[number]) => item.loggedOutAt ? '-' : <Popconfirm title="关闭该登录记录？" onConfirm={() => command.mutate({ url: `/accounts/${id}/device-logins/${item.id}/close`, payload: { expectedVersion: version } })}><Button danger size="small">关闭</Button></Popconfirm> }] : []),
+                  ...(admin ? [{ title: '操作', render: (_: unknown, item: (typeof data.deviceLogins)[number]) => item.loggedOutAt ? '-' : <Popconfirm title="关闭该登录记录？" onConfirm={() => command.mutate({ url: `/accounts/${id}/device-logins/${item.id}/close`, payload: { expectedVersion: version } })}><Button danger size="small" type="text">关闭</Button></Popconfirm> }] : []),
                 ]}
               />
             ),
@@ -190,6 +235,7 @@ export default function AccountDetailPage() {
                 rowKey="id"
                 dataSource={data.payments || []}
                 pagination={false}
+                scroll={{ x: 720 }}
                 expandable={{ expandedRowRender: (payment) => <Table rowKey="employeeId" size="small" pagination={false} dataSource={payment.allocations || []} columns={[{ title: '员工', dataIndex: 'employeeName' }, { title: '分摊金额', dataIndex: 'amountFen', render: formatMoney }, { title: '人工调整', dataIndex: 'isOverride', render: (value: boolean) => value ? '是' : '否' }]} /> }}
                 columns={[
                   { title: '付款日', dataIndex: 'paidOn' },
@@ -197,7 +243,7 @@ export default function AccountDetailPage() {
                   { title: '服务期', render: (_, item) => `${item.serviceStart || '-'} ~ ${item.serviceEnd || '-'}` },
                   { title: '状态', dataIndex: 'status', render: (value: string) => <StatusTag status={value} kind="payment" /> },
                   { title: '备注', dataIndex: 'note' },
-                  { title: '操作', render: (_, item) => item.status === 'voided' ? '-' : <Space><Button size="small" onClick={() => openModal('allocation', item)}>修正分摊</Button><Popconfirm title="作废该付款记录？" onConfirm={() => command.mutate({ url: `/admin/payments/${item.id}/void`, payload: { expectedVersion: item.version } })}><Button danger size="small">作废</Button></Popconfirm></Space> },
+                  { title: '操作', render: (_, item) => item.status === 'voided' ? '-' : <Space size={4}><Button size="small" type="text" onClick={() => openModal('allocation', item)}>修正分摊</Button><Popconfirm title="作废该付款记录？" onConfirm={() => command.mutate({ url: `/admin/payments/${item.id}/void`, payload: { expectedVersion: item.version } })}><Button danger size="small" type="text">作废</Button></Popconfirm></Space> },
                 ]}
               />
             ),
@@ -209,18 +255,21 @@ export default function AccountDetailPage() {
                 rowKey="seq"
                 loading={audit.isLoading}
                 dataSource={audit.data || []}
+                scroll={{ x: 760 }}
                 pagination={{ pageSize: 20, showSizeChanger: false }}
                 columns={[
                   { title: '时间', dataIndex: 'occurredAt', render: formatDateTime },
                   { title: '操作人', dataIndex: 'actorName' },
-                  { title: '操作', dataIndex: 'eventType', render: (value: string) => <Tag>{eventTypeLabel(value)}</Tag> },
-                  { title: '详细数据', dataIndex: 'payload', render: (value: Record<string, unknown>) => <Typography.Text code style={{ wordBreak: 'break-all' }}>{JSON.stringify(value)}</Typography.Text> },
+                  { title: '操作', dataIndex: 'eventType', render: (value: string) => <span className="type-chip">{eventTypeLabel(value)}</span> },
+                  { title: '详细数据', dataIndex: 'payload', render: (value: Record<string, unknown>) => <Typography.Text code className="inline-code">{JSON.stringify(value)}</Typography.Text> },
                 ]}
               />
             ),
           }] : []),
         ]}
-      />
+          />
+        </div>
+      </div>
 
       <Modal title={modal === 'assignment' ? '分配使用人' : modal === 'login' ? '登记电脑登录' : modal === 'payment' ? '记录付款' : modal === 'edit' ? '编辑账号资料' : modal === 'allocation' ? '修正付款分摊' : modal === 'budget' ? '修正月度预算分摊' : '标记非重复'} open={modal !== null} onCancel={() => setModal(null)} onOk={submit} confirmLoading={command.isPending} destroyOnClose width={modal === 'edit' ? 720 : 640}>
         <Form form={form} layout="vertical">
@@ -258,11 +307,11 @@ export default function AccountDetailPage() {
             <Form.Item name="notes" label="备注"><Input.TextArea rows={2} /></Form.Item>
           </> : null}
           {modal === 'allocation' || modal === 'budget' ? <>
-            {modal === 'budget' ? <Form.Item name="periodMonth" label="预算月份" rules={[{ required: true, pattern: /^\d{4}-\d{2}$/ }]}><Input placeholder="YYYY-MM" /></Form.Item> : null}
+            {modal === 'budget' ? <Form.Item name="periodMonth" label="预算月份" rules={[{ required: true, pattern: /^\d{4}-\d{2}$/ }]}><Input placeholder="例如 2026-12" /></Form.Item> : null}
             <Form.List name="allocations">
               {(fields, { add, remove }) => <>
                 {fields.map((field) => (
-                  <div key={field.key} style={{ border: '1px solid #f0f0f0', padding: 12, marginBottom: 10, borderRadius: 6 }}>
+                  <div key={field.key} className="sub-form-card">
                     <Form.Item name={[field.name, 'employeeId']} label="员工" rules={[{ required: true }]}><Select options={(employees.data || []).map((item) => ({ value: item.id, label: item.fullName }))} /></Form.Item>
                     <Form.Item name={[field.name, 'amountFen']} label="金额（元）" rules={[{ required: true }]}><InputNumber min={0} precision={2} style={{ width: '100%' }} /></Form.Item>
                     <Form.Item name={[field.name, 'note']} label="说明"><Input /></Form.Item>

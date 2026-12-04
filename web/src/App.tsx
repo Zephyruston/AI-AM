@@ -17,7 +17,7 @@ function ProtectedLayout() {
   const { principal, loading } = useAuth()
   if (loading) {
     return (
-      <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100vh' }}>
+      <div className="app-loading">
         <Spin size="large" />
       </div>
     )
