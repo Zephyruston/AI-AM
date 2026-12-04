@@ -37,7 +37,7 @@ Go tests are colocated as `*_test.go` with `TestXxx` functions; isolate database
 
 ## Commit & Pull Request Guidelines
 
-The repository has no commits yet, so no historical message convention exists. Use short, imperative commit subjects. Pull requests should explain the change and rationale, link relevant issues, list commands and results used for validation, and include screenshots for UI changes. Call out schema migrations, configuration changes, and security implications.
+Use Conventional Commits: `type(scope): summary` with an English subject and body. Keep the summary short and imperative, and explain the why in the body when it is not obvious. Pull requests should explain the change and rationale, link relevant issues, list commands and results used for validation, and include screenshots for UI changes. Call out schema migrations, configuration changes, and security implications.
 
 ## Security & Configuration
 
